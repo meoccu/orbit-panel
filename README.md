@@ -2,21 +2,49 @@
 
 Orbit Panel 是一款自托管的 [sing-box](https://github.com/SagerNet/sing-box) 多节点管理面板，参考了 [3x-ui](https://github.com/MHSanaei/3x-ui) 的产品设计。你可以集中管理入站、客户端、订阅和流量配额。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
-  <img alt="Orbit Panel 概览，展示流量趋势、系统资源和在线用户" src="docs/images/dashboard.png">
-</picture>
+## 界面预览
 
-[浅色概览](docs/images/dashboard.png) · [深色概览](docs/images/dashboard-dark.png) · [手机预览](docs/images/mobile.png)
+点击截图可查看原图。节点、流量、资源占用、日志及运行状态均为演示数据，订阅链接和二维码仅用于展示。
 
-> 以下截图使用示例数据。流量、资源占用和内核运行状态均为演示值，订阅地址和二维码仅用于展示。
+| 浅色概览 | 深色概览 |
+| :---: | :---: |
+| [![浅色概览](docs/images/dashboard.png?v=0ea852051c)](docs/images/dashboard.png) | [![深色概览](docs/images/dashboard-dark.png?v=2576a775d5)](docs/images/dashboard-dark.png) |
 
-<details>
-<summary>查看手机界面</summary>
+| 节点集群 | 入站节点 |
+| :---: | :---: |
+| [![节点集群](docs/images/nodes.png?v=457e422a2c)](docs/images/nodes.png) | [![入站节点](docs/images/inbounds.png?v=d825d03151)](docs/images/inbounds.png) |
 
-<p align="center"><img src="docs/images/mobile.png" width="340" alt="手机端概览与底部快捷导航"></p>
+| 客户端与配额 | 分享与订阅 |
+| :---: | :---: |
+| [![客户端与配额](docs/images/clients.png?v=64ce0052ed)](docs/images/clients.png) | [![分享与订阅](docs/images/share.png?v=6de7240027)](docs/images/share.png) |
 
-</details>
+| 多节点客户端 | 客户端高级参数 |
+| :---: | :---: |
+| [![多节点客户端](docs/images/bulk-clients.png?v=766cbc73af)](docs/images/bulk-clients.png) | [![客户端高级参数](docs/images/advanced-client.png?v=efa972602f)](docs/images/advanced-client.png) |
+
+| 共享订阅分组 | IPv4 与 IPv6 地址 |
+| :---: | :---: |
+| [![共享订阅分组](docs/images/subscription-groups.png?v=26ae375514)](docs/images/subscription-groups.png) | [![IPv4 与 IPv6 地址](docs/images/ip-select.png?v=0b301c41d7)](docs/images/ip-select.png) |
+
+| 出站与路由 | 按入站分流 |
+| :---: | :---: |
+| [![出站与路由](docs/images/routing.png?v=d460dab054)](docs/images/routing.png) | [![按入站分流](docs/images/route-inbound.png?v=a91b28c273)](docs/images/route-inbound.png) |
+
+| 直连出站地址 | DNS 设置 |
+| :---: | :---: |
+| [![直连出站地址](docs/images/direct-outbound.png?v=d310bb404c)](docs/images/direct-outbound.png) | [![DNS 设置](docs/images/dns-settings.png?v=bb1ee6015f)](docs/images/dns-settings.png) |
+
+| 入站高级参数 | 系统高级配置 |
+| :---: | :---: |
+| [![入站高级参数](docs/images/advanced-inbound.png?v=87736d8384)](docs/images/advanced-inbound.png) | [![系统高级配置](docs/images/advanced-settings.png?v=3df6a4f6f7)](docs/images/advanced-settings.png) |
+
+| 内核管理 | 运行日志 |
+| :---: | :---: |
+| [![内核管理](docs/images/core.png?v=a1c3de8b14)](docs/images/core.png) | [![运行日志](docs/images/logs.png?v=415074e7e4)](docs/images/logs.png) |
+
+### 手机端
+
+<p align="center"><a href="docs/images/mobile.png"><img src="docs/images/mobile.png?v=9a43177d84" width="340" alt="手机端概览与底部导航"></a></p>
 
 Orbit Panel 由 **零 npm 依赖的 Node.js 后端**、**原生 ES Modules 前端（无构建步骤）** 与 **sing-box 进程管理** 组成。一个进程即可完成入站配置、客户端凭证、流量统计、配额/到期控制、订阅分发、实时日志与备份恢复。
 
@@ -45,7 +73,7 @@ Orbit Panel 由 **零 npm 依赖的 Node.js 后端**、**原生 ES Modules 前�
 | 安全 | scrypt 密码哈希、HMAC 会话、CSRF、登录限流、TOTP 两步验证、API Token、CSP/安全响应头 |
 | 运维 | SQLite 数据、JSON 备份/恢复、每月流量重置、systemd/Docker 部署、CLI 工具 |
 
-![入站节点](docs/images/inbounds.png)
+[查看截图 · 入站节点](docs/images/inbounds.png)
 
 ### 细粒度参数
 
@@ -59,7 +87,7 @@ Orbit Panel 由 **零 npm 依赖的 Node.js 后端**、**原生 ES Modules 前�
 - **客户端**：自定义 UUID/密码/PSK、订阅令牌、Flow、配额、到期、IP 限制；
 - **系统**：Clash 模式、DNS/路由/NTP/endpoints/services 根配置片段，保存前用 `sing-box check` 校验。
 
-![高级参数](docs/images/advanced-inbound.png)
+[查看截图 · 高级参数](docs/images/advanced-inbound.png)
 
 完整字段清单与 JSON 覆盖规则见 [`docs/ADVANCED.md`](docs/ADVANCED.md)。
 
@@ -71,23 +99,23 @@ Orbit Panel 由 **零 npm 依赖的 Node.js 后端**、**原生 ES Modules 前�
 - 「编辑」可随时增删节点、修改名称/配额/到期/启用/IP 限制/备注；勾选多个客户端可一键合并。
 - 订阅页的「共享分组」仍保留，用于创建跨客户端的任意组合订阅（高级用法）。
 
-![新建客户端时选择多个入站节点](docs/images/bulk-clients.png)
+[查看截图 · 新建客户端时选择多个入站节点](docs/images/bulk-clients.png)
 
 ### 出站路由与节点测试
 
 - 「系统设置 → 出站与路由」支持添加常见代理出站、配置默认出站，以及按域名/IP/端口/协议/入站匹配的路由规则（路由到出站或 reject）。
 - 入站卡片「测试」可探测 DNS、公网/本地 TCP、UDP 监听和 Reality 伪装域名 TLS 握手延迟，用于判断节点可用性与伪装站延迟。
 
-![出站与路由](docs/images/routing.png)
+[查看截图 · 出站与路由](docs/images/routing.png)
 
 ### 自定义订阅分组与多 IP
 
 - 「客户端与订阅 → 共享分组」可任意勾选客户端，组成一个可增删成员的订阅地址；支持编辑、重置令牌、删除，且不影响客户端个人订阅。
 - 在「系统设置 → 订阅 → 直连多端点地址」中选择服务器 IP，或填写 IPv4 / IPv6 地址列表。入站外部地址和节点公网地址优先于全局设置。
 
-![自定义订阅分组](docs/images/subscription-groups.png)
+[查看截图 · 自定义订阅分组](docs/images/subscription-groups.png)
 
-![直连多端点地址与 IP 选择](docs/images/ip-select.png)
+[查看截图 · 直连多端点地址与 IP 选择](docs/images/ip-select.png)
 
 ### 自动证书
 
@@ -104,7 +132,7 @@ Orbit Panel 由 **零 npm 依赖的 Node.js 后端**、**原生 ES Modules 前�
 - 开启接管后，经代理进入的 DNS 查询会被 `hijack-dns` 到自定义上游
 - 客户端仍绕过代理直接向本地 DNS 发查询时，设备 DNS 不会被服务器强制改变；需要在客户端把 DNS 交给代理
 
-![DNS 设置](docs/images/dns-settings.png)
+[查看截图 · DNS 设置](docs/images/dns-settings.png)
 
 ---
 
@@ -172,8 +200,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build-core.ps1
 3. 创建完成后会自动弹出合并订阅地址，复制或扫码导入客户端；
 4. 在「系统设置 → 订阅」中设置节点域名（也可在设置中配置），否则订阅链接使用当前面板域名。
 
-![客户端](docs/images/clients.png)
-![分享与订阅](docs/images/share.png)
+[查看截图 · 客户端](docs/images/clients.png) · [查看截图 · 分享与订阅](docs/images/share.png)
 
 ---
 

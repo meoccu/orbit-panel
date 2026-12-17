@@ -2,7 +2,7 @@
 
 Orbit Panel 把「常用配置」做成表单，把「内核级参数」做成可检索的结构化字段 + JSON 覆盖。所有写入都会先经过 `sing-box check`，非法配置不会落库。
 
-![入站高级参数](images/advanced-inbound.png)
+![入站高级参数](images/advanced-inbound.png?v=87736d8384)
 
 ## 一、入站参数
 
@@ -77,7 +77,7 @@ TLS 基础表单另含：
 
 ## 二、客户端参数
 
-![客户端高级参数](images/advanced-client.png)
+![客户端高级参数](images/advanced-client.png?v=efa972602f)
 
 | 字段 | 说明 |
 | --- | --- |
@@ -105,7 +105,7 @@ TLS 基础表单另含：
 
 接口：`POST /api/clients/bulk`，请求体包含 `inboundIds` 数组与常规客户端字段。
 
-![批量客户端](images/bulk-clients.png)
+![批量客户端](images/bulk-clients.png?v=766cbc73af)
 
 ## 四、自定义订阅分组
 
@@ -117,13 +117,13 @@ TLS 基础表单另含：
 - 分组订阅 `/sub/<groupToken>` 会按成员顺序返回节点，成员全部停用时返回 404；
 - 删除分组不会删除客户端，也不影响客户端个人订阅。
 
-![自定义订阅分组](images/subscription-groups.png)
+![自定义订阅分组](images/subscription-groups.png?v=26ae375514)
 
 ## 五、出站与路由
 
 入口：`系统设置 → 出站与路由`。
 
-![出站与路由](images/routing.png)
+![出站与路由](images/routing.png?v=d460dab054)
 
 ### 出站
 
@@ -135,7 +135,7 @@ TLS 基础表单另含：
 - Hysteria2、TUIC、AnyTLS
 - WireGuard（基础字段 + JSON 补充）
 
-![direct 出站挂载 IP](images/direct-outbound.png)
+![direct 出站挂载 IP](images/direct-outbound.png?v=d310bb404c)
 
 添加出站时选择类型 `direct`，即可在「挂载 IPv4」下拉框选择服务器 IP（例如 `203.0.113.10` / `203.0.113.11`），IPv6 可手动填写。保存后把「默认出站」或路由规则指向这个 direct 出站，出站连接就会使用所选源 IP。
 
@@ -162,13 +162,13 @@ TLS 基础表单另含：
 - 订阅 URL 本身仍使用面板域名，不受影响；
 - 某个节点需要单独使用另一个 IP 时，在入站编辑里填写「外部地址」即可覆盖全局设置。
 
-![客户端连接 IP](images/ip-select.png)
+![客户端连接 IP](images/ip-select.png?v=0b301c41d7)
 
 ## 七、自定义 DNS
 
 入口：`系统设置 → DNS`。
 
-![DNS 设置](images/dns-settings.png)
+![DNS 设置](images/dns-settings.png?v=bb1ee6015f)
 
 - **启用自定义 DNS**：开启后，sing-box 为出站目标域名使用下方上游解析，不再使用 VPS 的 `/etc/resolv.conf`。
 - **接管客户端 DNS**：开启后，经代理进入的 DNS 请求（`protocol: dns`）会命中 `hijack-dns` 规则，由自定义上游解析。
@@ -208,7 +208,7 @@ TLS 基础表单另含：
 
 入口：`系统设置 → 高级`。
 
-![系统高级配置](images/advanced-settings.png)
+![系统高级配置](images/advanced-settings.png?v=3df6a4f6f7)
 
 ### Clash API 模式
 
