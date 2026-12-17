@@ -1,0 +1,21 @@
+services:
+  orbit-panel:
+    build:
+      context: .
+      args:
+        SINGBOX_VERSION: "1.14.4"
+    container_name: orbit-panel
+    restart: unless-stopped
+    # Host networking is required so sing-box inbounds (TCP/UDP, arbitrary ports)
+    # are reachable without mapping every port.
+    network_mode: host
+    environment:
+      ORBIT_HOME: /data
+      ORBIT_HOST: 0.0.0.0
+      ORBIT_PORT: "8080"
+      TZ: Asia/Shanghai
+    volumes:
+      - orbit-data:/data
+
+volumes:
+  orbit-data:

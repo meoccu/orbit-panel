@@ -1,0 +1,5 @@
+# Keep LF everywhere: install.sh / entrypoint.sh / systemd units break on Linux with CRLF.
+* text=auto eol=lf
+*.png binary
+*.exe binary
+*.db binary

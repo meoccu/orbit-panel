@@ -1,0 +1,11 @@
+--- a/experimental/clashapi/connections.go
++++ b/experimental/clashapi/connections.go
+@@ -92,6 +92,8 @@
+ 			"host":            domain,
+ 			"dnsMode":         "normal",
+ 			"processPath":     processPath,
++			"user":            c.Metadata.User,
++			"inbound":         c.Metadata.Inbound,
+ 		},
+ 		"upload":      c.Upload.Load(),
+ 		"download":    c.Download.Load(),

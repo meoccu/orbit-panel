@@ -1,0 +1,36 @@
+{
+  "name": "orbit-panel",
+  "version": "2.0.0",
+  "description": "Orbit Panel — 自托管 Node.js + SQLite 多节点 sing-box 控制台与直连 Agent 系统",
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "bin": {
+    "orbit": "./bin/orbit.mjs",
+    "orbit-agent": "./agent/bin/orbit-agent.mjs"
+  },
+  "scripts": {
+    "start": "node bin/orbit.mjs start",
+    "dev": "node --watch bin/orbit.mjs start",
+    "agent": "node agent/bin/orbit-agent.mjs",
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "test:e2e": "node scripts/e2e-singbox.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "core:install": "node bin/orbit.mjs core install",
+    "core:build": "bash scripts/build-core.sh"
+  },
+  "keywords": [
+    "sing-box",
+    "vpn",
+    "panel",
+    "proxy",
+    "vless",
+    "hysteria2",
+    "reality"
+  ],
+  "license": "SEE LICENSE IN LICENSE",
+  "contributors": [
+    "meoccu"
+  ]
+}
