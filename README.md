@@ -355,4 +355,4 @@ orbit-panel/
 
 ## License
 
-MIT
+Orbit Panel Non-Commercial License
