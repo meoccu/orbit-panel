@@ -933,7 +933,7 @@ export default {
             h('div', null, `仅影响该节点的本地 sing-box 配置（当前节点下有 ${scopeInbounds.length} 个入站）；点击下方「保存并下发至节点」立即生效。`),
           ),
           disableNodeBtn,
-        ) : null,
+        ) : document.createDocumentFragment(),
         diagWrap,
         section('默认出站、IPv4/IPv6 直连与中转优化', '未匹配任何规则时的出口；支持直连源 IPv4/IPv6 绑定与 IPv6 解析优先策略', h('div', { class: 'stack gap-12' },
           h('div', { class: 'form-grid' },

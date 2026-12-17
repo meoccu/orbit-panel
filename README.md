@@ -1,13 +1,26 @@
 # ◍ Orbit Panel
 
-> sing-box 驱动的 VPN 节点控制台 —— 参考 [3x-ui](https://github.com/MHSanaei/3x-ui) 的产品形态与 [sing-box](https://github.com/SagerNet/sing-box) 的内核能力，从零实现的一套单节点节点管理系统。
+Orbit Panel 是一款自托管的 [sing-box](https://github.com/SagerNet/sing-box) 多节点管理面板，参考了 [3x-ui](https://github.com/MHSanaei/3x-ui) 的产品设计。你可以集中管理入站、客户端、订阅和流量配额。
 
-![概览](docs/images/dashboard.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
+  <img alt="Orbit Panel 概览，展示流量趋势、系统资源和在线用户" src="docs/images/dashboard.png">
+</picture>
+
+[浅色概览](docs/images/dashboard.png) · [深色概览](docs/images/dashboard-dark.png) · [手机预览](docs/images/mobile.png)
+
+> 以下截图使用示例数据。流量、资源占用和内核运行状态均为演示值，订阅地址和二维码仅用于展示。
+
+<details>
+<summary>查看手机界面</summary>
+
+<p align="center"><img src="docs/images/mobile.png" width="340" alt="手机端概览与底部快捷导航"></p>
+
+</details>
 
 Orbit Panel 由 **零 npm 依赖的 Node.js 后端**、**原生 ES Modules 前端（无构建步骤）** 与 **sing-box 进程管理** 组成。一个进程即可完成入站配置、客户端凭证、流量统计、配额/到期控制、订阅分发、实时日志与备份恢复。
 
-> 项目交接、生产环境、运维命令与已知风险见 [HANDOVER.md](HANDOVER.md)。  
-> 多节点 Agent 的架构/协议/迁移设计稿见 [docs/MULTI_NODE_AGENT.md](docs/MULTI_NODE_AGENT.md)（设计，未实现）。
+> 参阅 [项目交接](docs/REMAKE_HANDOFF.md)、[部署说明](docs/DEPLOY.md) 和 [多节点 Agent 设计](docs/MULTI_NODE_AGENT.md)。
 
 ---
 
@@ -58,7 +71,7 @@ Orbit Panel 由 **零 npm 依赖的 Node.js 后端**、**原生 ES Modules 前�
 - 「编辑」可随时增删节点、修改名称/配额/到期/启用/IP 限制/备注；勾选多个客户端可一键合并。
 - 订阅页的「共享分组」仍保留，用于创建跨客户端的任意组合订阅（高级用法）。
 
-![多节点客户端](docs/images/bulk-clients.png)
+![新建客户端时选择多个入站节点](docs/images/bulk-clients.png)
 
 ### 出站路由与节点测试
 
@@ -70,11 +83,11 @@ Orbit Panel 由 **零 npm 依赖的 Node.js 后端**、**原生 ES Modules 前�
 ### 自定义订阅分组与多 IP
 
 - 「客户端与订阅 → 共享分组」可任意勾选客户端，组成一个可增删成员的订阅地址；支持编辑、重置令牌、删除，且不影响客户端个人订阅。
-- 「系统设置 → 订阅 → 客户端连接 IP」会自动列出服务器上的全部 IPv4，选择后写入订阅链接；节点入站也可单独覆盖外部地址。
+- 在「系统设置 → 订阅 → 直连多端点地址」中选择服务器 IP，或填写 IPv4 / IPv6 地址列表。入站外部地址和节点公网地址优先于全局设置。
 
 ![自定义订阅分组](docs/images/subscription-groups.png)
 
-![客户端连接 IP](docs/images/ip-select.png)
+![直连多端点地址与 IP 选择](docs/images/ip-select.png)
 
 ### 自动证书
 
