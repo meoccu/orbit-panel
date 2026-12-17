@@ -63,7 +63,7 @@ function showTokenResultModal(res) {
       field('Linux 一键安装并启动纯节点 Agent（复制到 VPS 终端执行）', h('div', { class: 'stack gap-6' },
         h('div', { class: 'code-block mono wrap' }, cmd),
         h('div', { class: 'row between' },
-          h('span', { class: 'tiny faint' }, '安装完成后回到本页点击「刷新检查 Agent 上线」即可看到在线状态与自动探测的 IPv4/IPv6'),
+          h('span', { class: 'tiny faint' }, '安装完成后回到本页点击「刷新状态」即可看到在线状态与自动探测的 IPv4/IPv6'),
           copyButton(cmd, '安装命令已复制'),
         ),
       )),
@@ -282,7 +282,7 @@ export default {
     const grid = h('div', { class: 'inbound-grid' });
     const statusStrip = h('div', { class: 'row gap-8 wrap' });
     const addBtn = h('button', { class: 'btn btn-sm btn-primary', attrs: { type: 'button' } }, svgIcon(icon('plus', 15)), '新增节点');
-    const refreshBtn = h('button', { class: 'btn btn-sm', attrs: { type: 'button' } }, svgIcon(icon('refresh', 14)), '刷新检查 Agent 上线');
+    const refreshBtn = h('button', { class: 'btn btn-sm', attrs: { type: 'button' } }, svgIcon(icon('refresh', 14)), '刷新状态');
 
     addBtn.addEventListener('click', () => openCreateNodeModal(() => load(false)));
     refreshBtn.addEventListener('click', async () => {
@@ -300,7 +300,7 @@ export default {
       const eps = parseEndpointsPreview(n.publicHost);
       const metrics = n.metrics || {};
 
-      const manageBtn = h('button', { class: 'btn btn-sm btn-primary', attrs: { type: 'button' } }, svgIcon(icon('settings', 14)), '管理 / v4v6');
+      const manageBtn = h('button', { class: 'btn btn-sm btn-primary', attrs: { type: 'button' } }, svgIcon(icon('settings', 14)), '管理地址');
       const pushBtn = h('button', { class: 'btn btn-sm btn-ghost', attrs: { type: 'button' } }, svgIcon(icon('upload', 14)), '推送配置');
       const delBtn = n.isLocal ? null : h('button', { class: 'icon-btn btn-sm', attrs: { type: 'button', title: '删除节点' } }, svgIcon(icon('trash', 15)));
 
@@ -339,14 +339,14 @@ export default {
         ),
         h('div', { style: { padding: '0 16px 12px' } },
           h('div', { class: 'row gap-6 wrap' },
-            h('span', { class: `badge ${hasV4 ? 'ok' : ''}` }, hasV4 ? `IPv4 ✓` : 'IPv4 未配置'),
-            h('span', { class: `badge ${hasV6 ? 'info' : ''}` }, hasV6 ? `IPv6 ✓` : 'IPv6 未配置'),
+            h('span', { class: `badge ${hasV4 ? 'ok' : ''}` }, hasV4 ? `IPv4 已配置` : 'IPv4 未配置'),
+            h('span', { class: `badge ${hasV6 ? 'info' : ''}` }, hasV6 ? `IPv6 已配置` : 'IPv6 未配置'),
             ...eps.map((ep) =>
               h('span', { class: `badge ${ep.isV6 ? 'info' : 'ok'} mono`, title: ep.addr }, ep.addr)),
           ),
           (!eps.length && (metrics.ipv4 || metrics.ipv6))
             ? h('div', { class: 'tiny faint mt-4 mono' }, `Agent 探测：${[metrics.ipv4, metrics.ipv6].filter(Boolean).join(' · ')}`)
-            : (!eps.length ? h('div', { class: 'tiny mt-4', style: { color: 'var(--amber)' } }, '等待 Agent 上线自动探测 IPv4/IPv6，或点击「管理 / v4v6」手动填写') : null),
+            : (!eps.length ? h('div', { class: 'tiny mt-4', style: { color: 'var(--amber)' } }, n.isLocal ? '在「管理地址」中填写客户端可访问的地址。' : '等待节点上报地址，或在「管理地址」中手动填写。') : null),
           n.revisionLag > 0 ? h('div', { class: 'tiny mt-4', style: { color: 'var(--amber)' } }, `待同步：落后控制面 ${n.revisionLag} 个版本`) : null,
           n.clockSkewWarning ? h('div', { class: 'tiny mt-4', style: { color: 'var(--rose)' } }, `时钟偏差过大 (${Math.round(n.clockSkewMs / 1000)}s)`) : null,
         ),
@@ -359,15 +359,15 @@ export default {
       const pending = list.filter((n) => (n.effectiveStatus || n.status) === 'pending').length;
       const offline = list.length - online - pending;
       clear(statusStrip);
-      statusStrip.append(
+      statusStrip.append(...[
         h('span', { class: `badge ${online > 0 ? 'ok' : 'warn'}` }, `在线 ${online} 台`),
         pending ? h('span', { class: 'badge warn' }, `待接入 ${pending} 台`) : null,
         offline ? h('span', { class: 'badge danger' }, `离线 ${offline} 台`) : null,
-        h('span', { class: 'tiny faint' }, `最近检查：${new Date().toLocaleTimeString()} · 每 5 秒自动检测 Agent 上线`),
-      );
+        h('span', { class: 'tiny faint' }, `最近检查：${new Date().toLocaleTimeString()}`),
+      ].filter(Boolean));
       clear(grid);
       if (!list.length) {
-        grid.appendChild(emptyState('nodes', '还没有服务器节点', '点击右上角「新增节点」，为每台 VPS 分配独立隔离 Token 与 IPv4/IPv6 直连地址', addBtn));
+        grid.appendChild(emptyState('nodes', '还没有服务器节点', '点击右上角「新增节点」并填写地址'));
         return;
       }
       for (const n of list) grid.appendChild(nodeCard(n));
@@ -389,7 +389,7 @@ export default {
       }
     }
 
-    ctx.setPage({ title: '节点集群', eyebrow: 'AGENT NODES', actions: [refreshBtn, addBtn] });
+    ctx.setPage({ title: '节点集群', actions: [refreshBtn, addBtn] });
     await load();
     const poll = setInterval(() => {
       if (document.hidden || document.querySelector('.drawer-backdrop, .modal-backdrop')) return;
@@ -398,7 +398,6 @@ export default {
     return {
       destroy() { clearInterval(poll); },
       el: h('div', { class: 'view stack gap-14' },
-        banner('info', '直连多节点 Agent 架构（权限严格隔离）', '每台 VPS 运行独立纯节点 orbit-agent（无 WebUI 源码，Token 仅限 /agent/v1/*，无法访问面板管理 API）；用户拉取订阅后直连节点公网 IPv4/IPv6，控制面不参与数据面转发。'),
         statusStrip,
         grid,
       ),

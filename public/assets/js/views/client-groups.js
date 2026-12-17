@@ -252,7 +252,12 @@ export default {
     sharedBtn.addEventListener('click', () => ctx.navigate('subscriptions'));
 
     addBtn.addEventListener('click', async () => {
-      inbounds = await api('/inbounds').catch(() => []);
+      try { inbounds = await api('/inbounds'); }
+      catch (err) { toast('err', err.message); return; }
+      if (!inbounds.length) {
+        if (await ctx.confirm({ title: '需要先创建入站', message: '客户端需要至少一个入站节点。现在创建吗？', confirmText: '创建入站' })) ctx.navigate('inbounds', 'new');
+        return;
+      }
       ctx._groupsInbounds = inbounds;
       chooseInbounds(ctx, (picked) => {
         openBulkClientForm({ ctx, inbounds: picked, onSaved: (clients) => {
@@ -323,7 +328,7 @@ export default {
       updateMerge();
       const filtered = groups.filter((g) => !q || `${g.name} ${g.email} ${g.nodes.map((n) => n.inboundRemark).join(' ')} ${g.token}`.toLowerCase().includes(q.toLowerCase()));
       if (!filtered.length) {
-        grid.appendChild(h('div', { class: 'card' }, h('div', { class: 'card-body' }, emptyState('users', groups.length ? '没有匹配的客户端' : '还没有客户端', groups.length ? '换个关键词试试' : '新建客户端时选择一个或多个节点，生成一个合并订阅链接', addBtn))));
+        grid.appendChild(h('div', { class: 'card' }, h('div', { class: 'card-body' }, emptyState('users', groups.length ? '没有匹配的客户端' : '还没有客户端', groups.length ? '换个关键词试试' : inbounds.length ? '新建客户端时可选择多个节点，生成一个订阅链接。' : '请先创建入站节点，再添加客户端。', !groups.length && !inbounds.length ? h('button', { class: 'btn btn-sm', on: { click: () => ctx.navigate('inbounds', 'new') } }, '创建入站') : null))));
         return;
       }
       const table = h('table', { class: 'data' },
@@ -349,7 +354,7 @@ export default {
     }
 
     search.addEventListener('input', () => { q = search.value; paint(); });
-    ctx.setPage({ title: '客户端与订阅', eyebrow: 'CLIENTS & SUBSCRIPTIONS', actions: [addBtn, sharedBtn] });
+    ctx.setPage({ title: '客户端与订阅', actions: [addBtn, sharedBtn] });
     await load();
     const poll = setInterval(() => {
       if (document.hidden || document.querySelector('.drawer-backdrop, .modal-backdrop')) return;

@@ -50,7 +50,7 @@ function stateFromInbound(inbound) {
 function modeLabel(mode) { return TLS_LABELS[mode] || mode; }
 
 export default {
-  async render(ctx) {
+  async render(ctx, { sub } = {}) {
     let list = [];
     let meta = ctx.meta;
     if (!meta) {
@@ -93,7 +93,6 @@ export default {
       h('div', { class: 'row gap-6 wrap' }, ...chips),
       h('div', { class: 'spacer' }),
       resultCount,
-      addBtn,
     );
 
     function filtered() {
@@ -171,8 +170,7 @@ export default {
       clear(grid);
       if (!items.length) {
         clear(empty);
-        empty.appendChild(emptyState('server', list.length ? '没有匹配的入站' : '还没有入站节点', list.length ? '调整筛选条件试试' : '创建第一个节点，生成订阅分发给客户端',
-          list.length ? null : h('button', { class: 'btn btn-sm btn-primary', attrs: { type: 'button', on: { click: () => addBtn.click() } } }, svgIcon(icon('plus', 14)), '创建入站')));
+        empty.appendChild(emptyState('server', list.length ? '没有匹配的入站' : '还没有入站节点', list.length ? '调整筛选条件试试' : '点按“新增入站”选择协议并设置端口。'));
         grid.appendChild(empty);
         return;
       }
@@ -192,7 +190,6 @@ export default {
     search.addEventListener('input', () => { filters.q = search.value; paint(); });
     ctx.setPage({
       title: '入站节点',
-      eyebrow: 'INBOUNDS',
       actions: [addBtn],
     });
     await load();
@@ -200,7 +197,18 @@ export default {
       if (document.hidden || document.querySelector('.drawer-backdrop, .modal-backdrop')) return;
       load(true);
     }, 6000);
-    return { el: h('div', { class: 'view' }, toolbar, grid), destroy() { clearInterval(poll); } };
+    return {
+      el: h('div', { class: 'view' }, toolbar, grid),
+      activate() {
+        if (!sub) return;
+        history.replaceState(null, '', '#/inbounds');
+        if (sub === 'new') return addBtn.click();
+        const item = list.find((ib) => String(ib.id) === sub);
+        if (item) openInboundDetail(ctx, item, load);
+        else toast('err', '找不到该入站，请刷新列表');
+      },
+      destroy() { clearInterval(poll); },
+    };
   },
 };
 

@@ -66,7 +66,7 @@ export default {
   name: 'certificates',
   async render(ctx) {
     let certs = [];
-    const kpiRow = h('div', { class: 'grid cols-4' });
+    const kpiRow = h('div', { class: 'summary' });
     const tableWrap = h('div');
     const addBtn = h('button', { class: 'btn btn-sm btn-primary', attrs: { type: 'button' } }, svgIcon(icon('plus', 15)), '导入证书');
     const refreshBtn = h('button', { class: 'btn btn-sm', attrs: { type: 'button' } }, svgIcon(icon('refresh', 14)), '刷新');
@@ -81,11 +81,11 @@ export default {
       const expired = certs.filter((c) => c.status === 'expired').length;
       for (const [label, val, tone] of [
         ['证书总数', certs.length, ''],
-        ['正常有效', valid, 'var(--emerald)'],
-        ['30天内到期', expiring, expiring ? 'var(--amber)' : ''],
+        ['有效', valid, ''],
+        ['30 天内到期', expiring, expiring ? 'var(--amber)' : ''],
         ['已过期', expired, expired ? 'var(--rose)' : ''],
       ]) {
-        kpiRow.appendChild(h('div', { class: 'card stat' },
+        kpiRow.appendChild(h('div', { class: 'stat' },
           h('div', { class: 'stat-label' }, label),
           h('div', { class: 'stat-value num', style: tone ? { color: tone } : {} }, String(val)),
         ));
@@ -94,7 +94,7 @@ export default {
       clear(tableWrap);
       if (!certs.length) {
         tableWrap.appendChild(h('div', { class: 'card' }, h('div', { class: 'card-body' },
-          emptyState('shield-check', '暂无托管证书', '导入证书后可自动校验私钥配对、监控到期并在新建 TLS/Hysteria2/TUIC 入站时一键选用', addBtn))));
+          emptyState('shield-check', '暂无托管证书', '导入证书后可查看到期时间，并在创建入站时使用。'))));
         return;
       }
 
@@ -137,7 +137,7 @@ export default {
       }
     }
 
-    ctx.setPage({ title: '证书中心', eyebrow: 'CERTIFICATES', actions: [addBtn, refreshBtn] });
+    ctx.setPage({ title: '证书中心', actions: [addBtn, refreshBtn] });
     await load();
     return { el: h('div', { class: 'view stack gap-16' }, kpiRow, tableWrap) };
   },

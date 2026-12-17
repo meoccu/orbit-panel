@@ -1,23 +1,16 @@
 import { h, svgIcon, clear } from '../dom.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
-import { bytes, duration, rate, relTime, protocolChip, toneOf, labelOf } from '../format.js';
-import { trafficChart, renderSpark } from '../chart.js';
-import { emptyState, spinner } from '../components.js';
-import { store } from '../store.js';
+import { bytes, duration, rate, relTime, toneOf, labelOf } from '../format.js';
+import { trafficChart } from '../chart.js';
+import { emptyState } from '../components.js';
 
-function statCard({ iconName, label, value, meta, sparkId, color = '#22d3ee' }) {
-  return h('div', { class: 'card stat' },
-    h('div', { class: 'corner-glow' }),
-    h('div', { class: 'row between' },
-      h('div', { class: 'stat-icon' }, svgIcon(icon(iconName, 19))),
-      h('span', { class: 'spark', id: sparkId }),
-    ),
-    h('div', { class: 'stat-label' }, label),
+function statCard({ iconName, label, value, meta, sparkId }) {
+  return h('div', { class: 'stat' },
+    h('div', { class: 'stat-label' }, svgIcon(icon(iconName, 16)), label),
     h('div', { class: 'stat-value', id: `${sparkId}-value` }, value),
     h('div', { class: 'stat-meta', id: `${sparkId}-meta` }, meta),
   );
-  void color;
 }
 
 export default {
@@ -26,30 +19,46 @@ export default {
     ctx.setCoreStatus(data.core);
     ctx.refreshCounts({ inbounds: data.totals.inbounds, clients: data.totals.clients });
 
-    const statGrid = h('div', { class: 'grid cols-4' },
-      statCard({ iconName: 'activity', label: '总流量', value: bytes(data.totals.totalUsed), meta: `↓ ${bytes(data.totals.down)} · ↑ ${bytes(data.totals.up)}`, sparkId: 'sparkTraffic', color: '#22d3ee' }),
-      statCard({ iconName: 'wifi', label: '在线用户', value: String(data.totals.online), meta: `实时连接 ${data.connections.length} 个`, sparkId: 'sparkOnline', color: '#34d399' }),
-      statCard({ iconName: 'server', label: '入站节点', value: String(data.totals.inbounds), meta: `启用 ${data.totals.enabledInbounds} 个`, sparkId: 'sparkInbound', color: '#8b5cf6' }),
-      statCard({ iconName: 'users', label: '客户端', value: String(data.totals.clients), meta: `${data.totals.activeClients} 个可用 · 配额 ${bytes(data.totals.quotaAllocated)}`, sparkId: 'sparkClient', color: '#60a5fa' }),
+    const statGrid = h('div', { class: 'summary' },
+      statCard({ iconName: 'activity', label: '总流量', value: bytes(data.totals.totalUsed), meta: `↓ ${bytes(data.totals.down)} · ↑ ${bytes(data.totals.up)}`, sparkId: 'sparkTraffic' }),
+      statCard({ iconName: 'wifi', label: '在线用户', value: String(data.totals.online), meta: `实时连接 ${data.connections.length} 个`, sparkId: 'sparkOnline' }),
+      statCard({ iconName: 'server', label: '入站节点', value: String(data.totals.inbounds), meta: `启用 ${data.totals.enabledInbounds} 个`, sparkId: 'sparkInbound' }),
+      statCard({ iconName: 'users', label: '客户端', value: String(data.totals.clients), meta: `${data.totals.activeClients} 个可用 · 配额 ${bytes(data.totals.quotaAllocated)}`, sparkId: 'sparkClient' }),
     );
 
+    const warning = h('p', { class: 'banner warn hidden', role: 'alert', style: { marginBottom: '16px' } });
     const chartEl = h('div', { class: 'chart' });
     const trafficSub = h('div', { class: 'card-sub' });
-    const chartCard = h('div', { class: 'card' },
+    let range = 30;
+    const period = h('div', { class: 'segmented', role: 'group', 'aria-label': '流量统计周期' });
+    function drawTraffic() {
+      const days = data.series.slice(-range);
+      const total = days.reduce((n, day) => n + Number(day.up || 0) + Number(day.down || 0), 0);
+      trafficSub.textContent = '近 ' + range + ' 天共 ' + bytes(total);
+      for (const btn of period.children) {
+        const selected = Number(btn.value) === range;
+        btn.classList.toggle('active', selected);
+        btn.setAttribute('aria-pressed', String(selected));
+      }
+      trafficChart(chartEl, days, { height: chartEl.clientWidth < 480 ? 178 : 212 });
+      if (!total) chartEl.append(h('span', { class: 'no-traffic' }, '暂无流量记录'));
+    }
+    for (const days of [7, 30]) {
+      period.append(h('button', { value: days, on: { click: () => { range = days; drawTraffic(); } } }, days + ' 天'));
+    }
+    const speed = h('div', { class: 'chart-legend', 'aria-label': '当前速率' });
+    const chartCard = h('div', { class: 'card traffic' },
       h('div', { class: 'card-head' },
         h('div', { class: 'grow' },
           h('div', { class: 'card-title' }, svgIcon(icon('activity', 17)), '流量趋势'),
           trafficSub,
         ),
-        h('div', { class: 'chart-legend hide-sm' },
-          h('span', null, h('i', { class: 'legend-dot', style: { background: '#22d3ee' } }), '下行'),
-          h('span', null, h('i', { class: 'legend-dot', style: { background: '#8b5cf6' } }), '上行'),
-        ),
+        period,
       ),
       h('div', { class: 'card-body' }, chartEl),
+      speed,
     );
 
-    const coreDot = h('span', { class: 'core-dot' });
     const coreStateText = h('div', { class: 'strong', id: 'coreStateText' });
     const coreSub = h('div', { class: 'tiny faint' });
     const coreMetrics = h('div', { class: 'core-metrics' });
@@ -70,13 +79,10 @@ export default {
       h('div', { class: 'card-head' },
         h('div', { class: 'grow' },
           h('div', { class: 'card-title' }, svgIcon(icon('box', 17)), '内核状态'),
-          h('div', { class: 'card-sub' }, 'sing-box 服务进程'),
         ),
-        h('span', { class: 'dot ok', id: 'coreDotLive' }),
       ),
       h('div', { class: 'card-body stack gap-14' },
         h('div', { class: 'inline-media' },
-          h('div', { class: 'core-orb' }, h('div', { class: 'ring' }), h('div', { class: 'ring r2' }), h('div', { class: 'ring r3' }), coreDot),
           h('div', { class: 'grow' }, coreStateText, coreSub),
         ),
         coreMetrics,
@@ -89,30 +95,20 @@ export default {
     );
 
     const onlineBody = h('div');
-    const onlineCard = h('div', { class: 'card' },
-      h('div', { class: 'card-head' },
-        h('div', { class: 'grow' }, h('div', { class: 'card-title' }, svgIcon(icon('wifi', 17)), '在线用户'), h('div', { class: 'card-sub' }, '来自 sing-box 实时统计')),
-        h('span', { class: 'badge ok', id: 'onlineBadge' }, '0 在线'),
-      ),
-      h('div', { class: 'card-body', style: { paddingTop: '8px' } }, onlineBody),
-    );
+    const onlineCard = h('div', { class: 'activity-body' }, onlineBody);
 
-    const sysBody = h('div', { class: 'stack gap-14' });
-    const sysCard = h('div', { class: 'card' },
+    const sysBody = h('div', { class: 'meters' });
+    const sysInfo = h('dl', { class: 'kv' });
+    const sysDetails = h('details', { class: 'system-details' }, h('summary', null, '系统详情'), sysInfo);
+    const sysCard = h('div', { class: 'card resources' },
       h('div', { class: 'card-head' },
         h('div', { class: 'grow' }, h('div', { class: 'card-title' }, svgIcon(icon('cpu', 17)), '系统资源'), h('div', { class: 'card-sub', id: 'sysHost' }, '')),
       ),
-      h('div', { class: 'card-body' }, sysBody),
+      h('div', { class: 'card-body' }, sysBody, sysDetails),
     );
 
     const connBody = h('div');
-    const connCard = h('div', { class: 'card' },
-      h('div', { class: 'card-head' },
-        h('div', { class: 'grow' }, h('div', { class: 'card-title' }, svgIcon(icon('route', 17)), '实时连接'), h('div', { class: 'card-sub' }, '最近的活跃会话')),
-        h('span', { class: 'badge', id: 'connBadge' }, '0'),
-      ),
-      h('div', { class: 'card-body', style: { paddingTop: '8px' } }, connBody),
-    );
+    const connCard = h('div', { class: 'activity-body' }, connBody);
 
     const inboundBody = h('div', { class: 'stack gap-8' });
     const inboundCard = h('div', { class: 'card' },
@@ -123,21 +119,31 @@ export default {
       h('div', { class: 'card-body' }, inboundBody),
     );
 
-    const view = h('div', { class: 'view' },
-      statGrid,
-      h('div', { class: 'grid dash-main', style: { marginTop: '18px' } }, chartCard, coreCard),
-      h('div', { class: 'grid cols-2', style: { marginTop: '18px' } }, onlineCard, sysCard),
-      h('div', { class: 'grid cols-2', style: { marginTop: '18px' } }, connCard, inboundCard),
+    const activityPicker = h('div', { class: 'segmented', role: 'group', 'aria-label': '活动列表' });
+    function showActivity(index) {
+      onlineCard.hidden = index !== 0;
+      connCard.hidden = index !== 1;
+      [...activityPicker.children].forEach((btn, i) => {
+        btn.classList.toggle('active', index === i);
+        btn.setAttribute('aria-pressed', String(index === i));
+      });
+    }
+    ['在线用户', '实时连接'].forEach((label, i) => activityPicker.append(
+      h('button', { on: { click: () => showActivity(i) } }, label)));
+    showActivity(0);
+    const activity = h('section', { class: 'activity-list' }, activityPicker, onlineCard, connCard);
+    const view = h('div', { class: 'view overview' }, warning, statGrid,
+      h('div', { class: 'workspace' },
+        h('div', { class: 'overview-column' }, chartCard, activity),
+        h('div', { class: 'overview-column' }, sysCard, coreCard, inboundCard)),
     );
 
-    const refreshBtn = h('button', { class: 'btn btn-sm', attrs: { type: 'button', title: '刷新' } }, svgIcon(icon('refresh', 14)), '刷新');
-    refreshBtn.addEventListener('click', () => load(true));
+    const refreshBtn = h('button', { class: 'icon-btn', attrs: { type: 'button', title: '刷新', 'aria-label': '刷新' } }, svgIcon(icon('refresh', 17)));
+    refreshBtn.addEventListener('click', () => load());
     ctx.setPage({
       title: '概览',
-      eyebrow: 'OVERVIEW',
       actions: [
-        h('button', { class: 'btn btn-sm btn-ghost', attrs: { type: 'button', on: { click: () => ctx.navigate('logs') } } }, svgIcon(icon('terminal', 14)), h('span', { class: 'btn-label' }, '日志')),
-        h('button', { class: 'btn btn-sm btn-primary', attrs: { type: 'button', on: { click: () => ctx.navigate('inbounds') } } }, svgIcon(icon('plus', 15)), h('span', { class: 'btn-label' }, '新增入站')),
+        h('button', { class: 'btn btn-sm btn-primary', attrs: { type: 'button', on: { click: () => ctx.navigate('inbounds', 'new') } } }, svgIcon(icon('plus', 15)), h('span', { class: 'btn-label' }, '新增入站')),
         refreshBtn,
       ],
     });
@@ -162,25 +168,22 @@ export default {
       const clientMeta = view.querySelector('#sparkClient-meta');
       if (clientMeta) clientMeta.textContent = `${d.totals.activeClients} 个可用 · 配额 ${bytes(d.totals.quotaAllocated)}`;
 
-      trafficSub.textContent = `近 30 天 · 实时 ↓ ${rate(d.rates.down)} ↑ ${rate(d.rates.up)}`;
+      speed.replaceChildren(...[['下行', 'down', 'cyan'], ['上行', 'up', 'emerald']].map(([label, key, color]) =>
+        h('span', null, h('i', { class: 'legend-dot', style: { background: 'var(--' + color + ')' } }), label + '  ' + rate(d.rates[key]))));
       const seriesKey = JSON.stringify(d.series);
       if (seriesKey !== lastSeriesKey) {
-        trafficChart(chartEl, d.series, { height: 246 });
+        drawTraffic();
         lastSeriesKey = seriesKey;
       }
-      renderSpark(view.querySelector('#sparkTraffic'), (d.rateHistory || []).map((x) => x.down), '#22d3ee');
-      renderSpark(view.querySelector('#sparkOnline'), (d.rateHistory || []).map((x) => x.up + x.down), '#34d399');
-      renderSpark(view.querySelector('#sparkInbound'), d.series.map((x) => x.up), '#8b5cf6');
-      renderSpark(view.querySelector('#sparkClient'), d.series.map((x) => x.down), '#60a5fa');
 
       // core
-      const coreState = d.core.state;
-      coreDot.className = 'core-dot';
-      coreDot.classList.add(coreState === 'running' ? 'ok' : coreState === 'error' || coreState === 'missing' ? 'err' : '');
+      const coreState = d.core.binaryExists === false && d.core.state === 'stopped' ? 'missing' : d.core.state;
       const stateLabels = { running: '运行中', stopped: '已停止', starting: '启动中', stopping: '停止中', error: '异常', missing: '未安装' };
+      restartBtn.hidden = coreState === 'missing';
+      coreMetrics.hidden = restartBtn.hidden;
       coreStateText.textContent = stateLabels[coreState] || coreState;
-      coreStateText.style.color = coreState === 'running' ? 'var(--emerald)' : coreState === 'error' ? 'var(--rose)' : 'var(--text)';
-      coreSub.textContent = d.core.version ? `sing-box ${d.core.version}` : '尚未安装内核';
+      coreStateText.style.color = coreState === 'error' ? 'var(--rose)' : 'var(--text)';
+      coreSub.textContent = d.core.version ? `sing-box ${d.core.version}` : '';
       clear(coreMetrics);
       const metrics = [
         ['运行时长', d.core.uptimeMs ? duration(d.core.uptimeMs) : '—'],
@@ -191,7 +194,7 @@ export default {
       for (const [k, v] of metrics) coreMetrics.appendChild(h('div', { class: 'metric' }, h('div', { class: 'm-k' }, k), h('div', { class: 'm-v' }, v)));
       clear(coreWarn);
       if (coreState === 'missing') {
-        coreWarn.appendChild(h('div', { class: 'banner warn' }, svgIcon(icon('alert-triangle', 18)), h('div', { class: 'b-body' }, '未安装 sing-box 内核，请前往「系统设置 → 内核」安装。')));
+        coreWarn.appendChild(h('div', { class: 'banner warn' }, svgIcon(icon('alert-triangle', 18)), h('div', { class: 'b-body' }, '打开内核设置，安装或选择已有内核。')));
       } else if (d.config?.skipped?.length) {
         coreWarn.appendChild(h('div', { class: 'banner warn' }, svgIcon(icon('alert-triangle', 18)),
           h('div', { class: 'b-body' }, `${d.config.skipped.length} 个入站未生效：${d.config.skipped.map((s) => s.reason).filter((v, i, a) => a.indexOf(v) === i).join('、')}`)));
@@ -200,8 +203,8 @@ export default {
       }
 
       // online
-      const onlineBadge = view.querySelector('#onlineBadge');
-      onlineBadge.textContent = `${d.totals.online} 在线`;
+      const onlineBadge = activityPicker.children[0];
+      onlineBadge.textContent = '在线用户 ' + d.totals.online;
       clear(onlineBody);
       if (!d.online.length) {
         onlineBody.appendChild(emptyState('wifi', '暂无在线用户', '用户建立连接后将在这里实时显示'));
@@ -227,8 +230,8 @@ export default {
       }
 
       // connections
-      const connBadge = view.querySelector('#connBadge');
-      connBadge.textContent = String(d.connections.length);
+      const connBadge = activityPicker.children[1];
+      connBadge.textContent = '实时连接 ' + d.connections.length;
       clear(connBody);
       if (!d.connections.length) {
         connBody.appendChild(emptyState('route', '暂无活跃连接', '连接信息每 5 秒刷新一次'));
@@ -252,6 +255,7 @@ export default {
 
       // system & cluster status
       clear(sysBody);
+      sysCard.hidden = !d.system;
       if (d.system) {
         view.querySelector('#sysHost').textContent = `${d.system.hostname} · ${d.system.platform}/${d.system.arch}`;
         const memPct = Math.round((d.system.memory.used / Math.max(1, d.system.memory.total)) * 100);
@@ -262,22 +266,31 @@ export default {
           { label: '磁盘', percent: diskPct, extra: d.system.disk ? `${bytes(d.system.disk.used)} / ${bytes(d.system.disk.total)}` : '—' },
         ];
         for (const b of bars) {
-          sysBody.appendChild(h('div', null,
-            h('div', { class: 'row between tiny faint', style: { marginBottom: '5px' } }, h('span', null, b.label), h('span', { class: 'num' }, b.extra)),
-            h('div', { class: `progress ${b.percent > 88 ? 'danger' : b.percent > 70 ? 'warn' : ''}` }, h('i', { style: { width: `${Math.min(100, b.percent)}%` } })),
-          ));
+          const pct = Math.max(0, Math.min(100, Math.round(b.percent)));
+          const known = b.extra !== '—' && Number.isFinite(pct);
+          const ring = h('div', { class: 'meter-ring', 'aria-hidden': 'true' });
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('viewBox', '0 0 88 88');
+          for (const value of [100, known ? pct : 0]) {
+            const arc = document.createElementNS(svg.namespaceURI, 'circle');
+            for (const [attr, val] of Object.entries({ cx: 44, cy: 44, r: 38, pathLength: 100, 'stroke-dasharray': value + ' 100' })) arc.setAttribute(attr, val);
+            svg.append(arc);
+          }
+          const amount = known ? pct + '%' : '—';
+          ring.append(svg, h('strong', null, amount));
+          sysBody.append(h('div', { class: 'meter', 'aria-label': b.label + ' ' + amount,
+            style: { color: !known ? 'var(--muted)' : pct > 88 ? 'var(--rose)' : pct > 70 ? 'var(--amber)' : 'var(--cyan)' } },
+            ring, h('span', null, b.label), h('small', null, b.label === 'CPU' ? d.system.cores + ' 核心' : b.extra)));
         }
-        sysBody.appendChild(h('div', { class: 'divider' }));
         const remoteNodes = (d.nodes || []).filter((n) => !n.isLocal);
         const remoteOnline = remoteNodes.filter((n) => (n.effectiveStatus || n.status) === 'online').length;
-        sysBody.appendChild(h('dl', { class: 'kv' },
+        sysInfo.replaceChildren(
           h('dt', null, '系统'), h('dd', null, `${d.system.platform} ${d.system.release}`),
           h('dt', null, 'CPU 核心'), h('dd', null, `${d.system.cores} · ${d.system.cpuModel || ''}`),
           h('dt', null, '面板运行'), h('dd', null, duration(d.system.panelUptime)),
-          h('dt', null, 'Node.js'), h('dd', null, d.system.node),
           remoteNodes.length ? h('dt', null, '远程节点') : null,
           remoteNodes.length ? h('dd', null, `${remoteOnline} / ${remoteNodes.length} 在线`) : null,
-        ));
+        );
       }
       // Surface certificate expiry & multi-hop relay warnings right in the core card
       const expiringCerts = (d.certificates || []).filter((c) => c.status === 'expiring' || c.status === 'expired');
@@ -293,7 +306,7 @@ export default {
       // inbounds
       clear(inboundBody);
       if (!d.inbounds.length) {
-        inboundBody.appendChild(emptyState('server', '还没有入站节点', '创建第一个节点，开始接受客户端连接', h('button', { class: 'btn btn-sm btn-primary', attrs: { type: 'button', on: { click: () => ctx.navigate('inbounds') } }, style: { marginTop: '8px' } }, svgIcon(icon('plus', 14)), '创建入站')));
+        inboundBody.appendChild(h('p', { class: 'muted' }, '暂无入站节点'));
       } else {
         for (const ib of d.inbounds.slice(0, 5)) {
           const row = h('div', { class: 'mini-inbound', attrs: { role: 'button', tabindex: '0' } },
@@ -302,31 +315,50 @@ export default {
               h('div', { class: 'name' }, ib.remark, ib.enabled ? null : h('span', { class: 'badge danger' }, '停用')),
               h('div', { class: 'sub' }, `:${ib.port} · ${ib.online} 在线 · ${bytes(ib.usedBytes)}`),
             ),
-            ib.enabled ? h('span', { class: 'dot ok' }) : h('span', { class: 'dot' }),
           );
-          row.addEventListener('click', () => ctx.navigate('inbounds'));
+          row.addEventListener('click', () => ctx.navigate('inbounds', ib.id));
+          row.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); row.click(); }
+          });
           inboundBody.appendChild(row);
         }
       }
     }
 
+    let disposed = false;
     async function load(silent = false) {
+      if (disposed || refreshBtn.disabled) return;
+      refreshBtn.disabled = true;
       try {
         data = await api('/dashboard');
+        if (disposed) return;
+        warning.classList.add('hidden');
         ctx.setCoreStatus(data.core);
         ctx.refreshCounts({ inbounds: data.totals.inbounds, clients: data.totals.clients });
         paint(data);
         if (!silent) ctx.toast('ok', '数据已刷新');
       } catch (err) {
-        if (!silent) ctx.toast('err', err.message);
+        if (disposed) return;
+        warning.textContent = '刷新失败，当前显示上次的数据。' + err.message;
+        warning.classList.remove('hidden');
+      } finally {
+        refreshBtn.disabled = false;
       }
     }
 
     paint(data);
+    let chartWidth = 0;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width !== chartWidth) {
+        chartWidth = entry.contentRect.width;
+        drawTraffic();
+      }
+    });
+    observer.observe(chartEl);
     const timer = setInterval(() => { if (!document.hidden) load(true).catch(() => {}); }, 5000);
     return {
       el: view,
-      destroy() { clearInterval(timer); },
+      destroy() { disposed = true; observer.disconnect(); clearInterval(timer); },
     };
   },
 };

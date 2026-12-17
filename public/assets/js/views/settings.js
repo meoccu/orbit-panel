@@ -5,7 +5,7 @@ import { bytes, duration, dateTime, relTime } from '../format.js';
 import { toast, field, banner, openModal, openDrawer, confirmDialog, copyButton, qrSvg, switchEl, emptyState } from '../components.js';
 import { store } from '../store.js';
 
-const TABS = [
+export const TABS = [
   ['general', '常规'],
   ['sub', '订阅'],
   ['dns', 'DNS'],
@@ -39,12 +39,20 @@ export default {
     let routingDraft = null;
     let routingScope = 'global';
 
+    const sectionPicker = h('select', { class: 'select section-picker', 'aria-label': '设置分类' },
+      ...TABS.map(([key, label]) => h('option', { value: key, selected: key === active }, label)));
+    sectionPicker.addEventListener('change', () => {
+      tabsEl.querySelector('[data-tab="' + sectionPicker.value + '"]').click();
+    });
     const tabsEl = h('div', { class: 'tabs' },
       ...TABS.map(([key, label]) => {
         const b = h('button', { class: `tab ${active === key ? 'active' : ''}`, attrs: { type: 'button' } }, label);
         b.dataset.tab = key;
         b.addEventListener('click', () => {
           active = key;
+          sectionPicker.value = key;
+          history.replaceState(null, '', '#/settings/' + key);
+          b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           for (const x of tabsEl.children) x.classList.toggle('active', x.dataset.tab === key);
           draw();
         });
@@ -55,7 +63,7 @@ export default {
     const ctx2 = { ctx, settings, coreInfo, bodyEl, timers, tokens: () => tokens, setTokens: (v) => { tokens = v; } };
 
     function section(title, desc, children, footer = null) {
-      return h('div', { class: 'fieldset', style: { padding: '18px' } },
+      return h('div', { class: 'fieldset settings-section' },
         h('div', { class: 'stack gap-4' },
           h('div', { class: 'strong' }, title),
           desc ? h('div', { class: 'tiny faint' }, desc) : null,
@@ -121,16 +129,16 @@ export default {
       const port = makeInput(settings.panel.port, { type: 'number', attrs: { min: '1', max: '65535' } });
       const days = makeInput(settings.panel.sessionDays, { type: 'number', attrs: { min: '1', max: '30' } });
       bodyEl.append(
-        section('面板信息', '显示在登录页、订阅标题与浏览器标签中', h('div', { class: 'form-grid' },
+        section('面板信息', '', h('div', { class: 'form-grid' },
           field('面板标题', title),
           field('面板外部地址', publicUrl, { hint: '反向代理后的公开地址，用于生成订阅链接' }),
         )),
-        section('监听与安全', '修改监听地址或端口需要重启面板进程后生效', h('div', { class: 'form-grid' },
+        section('监听与安全', '修改地址或端口后，重启面板生效。', h('div', { class: 'form-grid' },
           field('监听地址', listen, { hint: '0.0.0.0 表示所有网卡，建议配合防火墙' }),
           field('面板端口', port),
           field('登录会话有效期（天）', days),
         )),
-        section('当前访问地址', '订阅与分享链接会优先使用面板外部地址', h('dl', { class: 'kv' },
+        section('当前访问地址', '', h('dl', { class: 'kv' },
           h('dt', null, '面板地址'), h('dd', { class: 'mono' }, settings.panel.publicUrl || window.location.origin),
           h('dt', null, '当前端口'), h('dd', null, String(settings.panel.port)),
           h('dt', null, '管理员'), h('dd', null, ctx.user?.username || '—'),
@@ -207,7 +215,7 @@ export default {
           ),
           field('全局多端点列表（每行一个，格式：地址|标签）', hostsText, { hint: '支持双栈 IPv4 + IPv6 同时下发，例如 2001:db8::10|IPv6直连' }),
         )),
-        section('节点命名与信息展示', '解决订阅客户端节点信息显示单一的问题', h('div', { class: 'stack gap-10' },
+        section('节点命名与信息展示', '选择订阅列表中显示的节点信息', h('div', { class: 'stack gap-10' },
           field('节点命名模板', nameTemplate, { hint: '可用变量：{remark} {proto} {tls} {transport} {family} {label} {port}' }),
           h('div', { class: 'row gap-8 wrap' },
             namePreview,
@@ -328,7 +336,8 @@ export default {
     function coreStatusCard() {
       const c = coreInfo.core;
       const features = c?.features || {};
-      const dotClass = c?.state === 'running' ? 'ok' : c?.state === 'error' || c?.state === 'missing' ? 'err' : 'warn';
+      const state = c?.binaryExists === false && c.state === 'stopped' ? 'missing' : c?.state;
+      const dotClass = state === 'running' ? 'ok' : state === 'error' || state === 'missing' ? 'err' : 'warn';
       const labels = { running: '运行中', stopped: '已停止', starting: '启动中', stopping: '停止中', error: '异常', missing: '未安装' };
       const bits = [
         ['v2ray_api', features.v2rayApi, '精确流量统计'],
@@ -373,21 +382,20 @@ export default {
           });
         } catch (err) { toast('err', err.message); }
       });
-      return h('div', { class: 'card pad', style: { padding: '18px' } },
-        h('div', { class: 'row gap-14' },
-          h('div', { class: 'core-orb', style: { width: '64px', height: '64px' } }, h('div', { class: 'ring' }), h('div', { class: 'ring r2' }), h('div', { class: `core-dot ${dotClass}` })),
+      return h('section', { class: 'core-status' },
+        h('div', { class: 'row gap-14 wrap' },
           h('div', { class: 'grow' },
-            h('div', { class: 'row gap-8' }, h('div', { class: 'strong' }, `sing-box ${c?.version || ''}`), h('span', { class: `badge ${dotClass === 'ok' ? 'ok' : dotClass === 'err' ? 'danger' : 'warn'}` }, labels[c?.state] || c?.state)),
-            h('div', { class: 'tiny faint mono' }, c?.binary || '未找到可执行文件'),
-            h('div', { class: 'tiny faint' }, c?.binaryExists ? `进程 PID ${c.pid || '—'} · 运行 ${duration(c.uptimeMs)} · 重启 ${c.restarts || 0} 次` : '尚未安装 sing-box 内核'),
+            h('div', { class: 'row gap-8' }, h('div', { class: 'strong' }, `sing-box ${c?.version || ''}`), h('span', { class: `badge ${dotClass === 'ok' ? 'ok' : dotClass === 'err' ? 'danger' : 'warn'}` }, labels[state] || state || '未知')),
+            c?.binaryExists ? h('div', { class: 'tiny faint mono' }, c.binary) : null,
+            h('div', { class: 'tiny faint' }, c?.binaryExists ? `进程 PID ${c.pid || '—'} · 运行 ${duration(c.uptimeMs)} · 重启 ${c.restarts || 0} 次` : '请在下方安装内核或填写已有内核的路径。'),
           ),
-          h('div', { class: 'row gap-6' }, toggle, restart),
+          c?.binaryExists ? h('div', { class: 'row gap-6' }, toggle, restart) : null,
         ),
-        h('div', { class: 'inline-list', style: { marginTop: '14px' } },
-          ...bits.map(([name, ok, desc]) => h('span', { class: `badge ${ok ? 'ok' : 'danger'}`, attrs: { title: desc } }, `${name} ${ok ? '✓' : '✕'}`)),
-        ),
+        c?.binaryExists ? h('div', { class: 'inline-list', style: { marginTop: '14px' } },
+          ...bits.map(([name, ok, desc]) => h('span', { class: ok ? 'small dim' : 'small muted', attrs: { title: name } }, ok ? desc : desc + '（不可用）')),
+        ) : null,
         c?.lastError ? h('div', { class: 'banner danger', style: { marginTop: '12px' } }, svgIcon(icon('alert-triangle', 18)), h('div', { class: 'b-body' }, c.lastError)) : null,
-        features.v2rayApi ? null : h('div', { class: 'banner warn', style: { marginTop: '12px' } }, svgIcon(icon('alert-triangle', 18)),
+        !c?.binaryExists || features.v2rayApi ? null : h('div', { class: 'banner warn', style: { marginTop: '12px' } }, svgIcon(icon('alert-triangle', 18)),
           h('div', { class: 'b-body' }, '当前内核缺少 with_v2ray_api，面板只能显示连接数，无法按用户统计流量。运行 scripts/build-core.sh 可编译带统计功能的内核。')),
         h('div', { class: 'row gap-6', style: { marginTop: '14px' } }, configBtn, h('div', { class: 'spacer' }),
           h('button', { class: 'btn btn-sm btn-ghost', attrs: { type: 'button', on: { click: () => ctx.navigate('logs') } } }, svgIcon(icon('terminal', 14)), '内核日志')),
@@ -993,7 +1001,7 @@ export default {
 
       bodyEl.append(
         banner('info', '高级根配置', '这里的 JSON 会合并到 sing-box 根配置的 dns / route / ntp / endpoints / services / certificate / http_clients 等字段。inbounds、outbounds、log、Clash API 与统计 API 由面板管理，不能被覆盖。保存时会先用 sing-box check 校验，失败不会写入。'),
-        section('Clash API', '影响 Minecraft/Clash 客户端读取的连接模式；面板统计使用独立的连接接口，不受影响', h('div', { class: 'form-grid' },
+        section('Clash API', '影响 Clash 客户端读取的连接模式；面板统计使用独立的连接接口，不受影响', h('div', { class: 'form-grid' },
           field('默认模式', clashMode),
         )),
         section('DNS / 路由 / 服务', '适合做 DNS 分流、广告拦截、自定义服务；格式必须符合当前 sing-box 版本', h('div', { class: 'stack gap-10' },
@@ -1213,8 +1221,8 @@ export default {
         banner('warn', '备份包含敏感信息', '备份文件包含管理员密码哈希、TOTP 密钥、Reality 私钥与客户端凭证，请使用加密通道传输并妥善保管。'),
         section('导出', '下载包含入站、客户端、设置与流量历史的 JSON 备份', h('div', { class: 'row' }, exportBtn)),
         section('恢复', '恢复会覆盖现有入站与客户端配置，操作前建议先导出当前备份', h('div', { class: 'row gap-8' }, importBtn, fileInput)),
-        section('数据存储', '所有数据保存在面板数据目录的 SQLite 数据库中', h('dl', { class: 'kv' },
-          h('dt', null, '数据库'), h('dd', { class: 'mono' }, 'orbit.db (WAL)'),
+        section('数据存储', '以下路径相对于面板数据目录', h('dl', { class: 'kv' },
+          h('dt', null, '数据库'), h('dd', { class: 'mono' }, 'orbit.db'),
           h('dt', null, '内核配置'), h('dd', { class: 'mono' }, 'core/config.json'),
           h('dt', null, '内核二进制'), h('dd', { class: 'mono' }, coreInfo.core?.binary || 'data/bin/sing-box'),
           h('dt', null, '每日备份'), h('dd', null, '建议使用 cron 定期执行 orbit backup'),
@@ -1225,18 +1233,13 @@ export default {
     function drawAbout() {
       const protocols = Object.entries(ctx.meta?.protocols || {});
       bodyEl.append(
-        section('Orbit Panel', 'sing-box 驱动的自托管多节点 VPN 控制面', h('div', { class: 'grid cols-2', style: { gap: '16px' } },
+        section('Orbit Panel', '版本与订阅', h('div', { class: 'grid cols-2', style: { gap: '16px' } },
           h('dl', { class: 'kv' },
             h('dt', null, '面板版本'), h('dd', null, `v${ctx.meta?.version || '2.0.0'}`),
-            h('dt', null, '运行模式'), h('dd', null, '自托管 Node.js 控制面 + 多节点 Agent'),
             h('dt', null, 'sing-box'), h('dd', null, coreInfo.core?.version || '未安装'),
-            h('dt', null, 'Node.js'), h('dd', null, systemInfo?.node || '—'),
           ),
           h('dl', { class: 'kv' },
-            h('dt', null, '数据存储'), h('dd', null, 'SQLite (node:sqlite WAL)'),
-            h('dt', null, '前端'), h('dd', null, '原生 ES Modules · 深浅双主题 · 零构建'),
-            h('dt', null, '订阅引擎'), h('dd', null, 'UA 智能适配 + 浏览器订阅详情页 + IPv4/IPv6 双栈'),
-            h('dt', null, '统计'), h('dd', null, coreInfo.core?.features?.v2rayApi ? 'V2Ray gRPC 持久连接池 + Agent 幂等上报' : 'Clash API 自适应轮询 + Agent 幂等上报'),
+            h('dt', null, '订阅引擎'), h('dd', null, '按客户端选择订阅格式，支持 IPv4 和 IPv6'),
           ),
         )),
         section('协议支持', '由 sing-box 内核提供，面板负责配置与订阅生成', h('div', { class: 'inline-list' },
@@ -1256,6 +1259,7 @@ export default {
     }
 
     function draw() {
+      bodyEl.dataset.section = active;
       clear(bodyEl);
       if (active === 'general') drawGeneral();
       else if (active === 'sub') drawSub();
@@ -1272,16 +1276,12 @@ export default {
     draw();
     ctx.setPage({
       title: '系统设置',
-      eyebrow: 'SETTINGS',
-      actions: [
-        h('button', { class: 'btn btn-sm btn-ghost', attrs: { type: 'button', on: { click: () => ctx.navigate('logs') } } }, svgIcon(icon('terminal', 14)), '日志'),
-      ],
+
     });
 
     return {
-      el: h('div', { class: 'view' },
-        h('div', { class: 'card' }, h('div', { class: 'card-body' }, tabsEl, bodyEl)),
-      ),
+      el: h('div', { class: 'view preferences' }, sectionPicker, tabsEl, bodyEl),
+      activate() { tabsEl.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); },
       destroy() {
         for (const t of timers) clearInterval(t);
       },

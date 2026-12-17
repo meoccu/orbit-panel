@@ -462,7 +462,7 @@ export default {
     inboundFilter.addEventListener('change', () => { page.inbound = inboundFilter.value; page.n = 1; paint(); });
     statusFilter.addEventListener('change', () => { page.status = statusFilter.value; page.n = 1; paint(); });
 
-    ctx.setPage({ title: '客户端', eyebrow: 'CLIENTS', actions: [addBtn] });
+    ctx.setPage({ title: '客户端', actions: [addBtn] });
     await load();
     const poll = setInterval(() => {
       if (document.hidden || document.querySelector('.drawer-backdrop, .modal-backdrop')) return;

@@ -27,7 +27,6 @@ export default {
           h('div', { class: 'card-title' }, svgIcon(icon('globe', 17)), '订阅域名'),
           h('div', { class: 'card-sub' }, '生成分享链接时使用的节点地址；留空则自动使用当前面板域名'),
         ),
-        h('span', { class: 'badge' }, 'Sub Host'),
       ),
       h('div', { class: 'card-body stack gap-12' },
         h('div', { class: 'row gap-8', style: { alignItems: 'flex-start' } },
@@ -39,13 +38,7 @@ export default {
           h('div', { class: 'kpi' }, h('div', { class: 'grow' }, h('div', { class: 'k' }, '订阅格式'), h('div', { class: 'v tiny', style: { fontSize: '12.5px' } }, [settings.sub?.enableClash && 'Clash', settings.sub?.enableSingbox && 'sing-box', settings.sub?.enableJson && 'JSON'].filter(Boolean).join(' · ') || '仅 Base64'))),
           h('div', { class: 'kpi' }, h('div', { class: 'grow' }, h('div', { class: 'k' }, '面板地址'), h('div', { class: 'v tiny mono', style: { fontSize: '11.5px' } }, publicBase.replace(/^https?:\/\//, '')))),
         ),
-        h('div', { class: 'row gap-8' },
-          h('span', { class: 'tiny faint' }, '订阅路径：'),
-          h('code', { class: 'mono tiny faint' }, `/sub/<token>`),
-          h('span', { class: 'tiny faint' }, '· 支持 `subscription-userinfo` 流量与到期头信息'),
-          h('div', { class: 'spacer' }),
-          h('button', { class: 'btn btn-sm btn-ghost', attrs: { type: 'button' }, on: { click: () => ctx.navigate('settings', 'sub') } }, svgIcon(icon('settings', 14)), '订阅设置'),
-        ),
+
       ),
     );
 
@@ -255,7 +248,6 @@ export default {
     createBtn.addEventListener('click', async () => { clients = await api('/clients'); openGroupForm(); });
     ctx.setPage({
       title: '订阅服务',
-      eyebrow: 'SUBSCRIPTIONS',
       actions: [createBtn, h('button', { class: 'btn btn-sm', attrs: { type: 'button' }, on: { click: () => ctx.navigate('settings', 'sub') } }, svgIcon(icon('settings', 14)), '订阅设置')],
     });
 
@@ -286,7 +278,7 @@ export default {
           svgIcon(icon('info', 18)),
           h('div', { class: 'b-body' },
             h('div', { class: 'b-title' }, '客户端导入说明'),
-            h('div', null, '复制 Base64 订阅地址到 v2rayN / v2rayNG / Shadowrocket；Clash 地址用于 Clash Verge / Mihomo；sing-box 地址返回可直接运行的客户端配置。订阅响应包含 upload / download / total / expire 头信息。'),
+            h('div', null, '复制 Base64 订阅地址到 v2rayN / v2rayNG / Shadowrocket；Clash 地址用于 Clash Verge / Mihomo；sing-box 地址返回可直接运行的客户端配置。'),
           ),
         ),
       ),

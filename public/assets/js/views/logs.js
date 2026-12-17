@@ -196,7 +196,6 @@ export default {
 
     ctx.setPage({
       title: '运行日志',
-      eyebrow: 'LOGS',
       actions: [
         h('span', { class: 'tiny faint hide-sm' }, '自动刷新 · SSE'),
         downloadBtn,

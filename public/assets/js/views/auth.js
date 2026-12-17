@@ -3,15 +3,14 @@ import { icon } from '../icons.js';
 import { api, setCsrf } from '../api.js';
 import { setState } from '../store.js';
 
-const VERSION = '1.0.0';
-
 function passwordInput(name, placeholder, autocomplete) {
   const input = h('input', { class: 'input', attrs: { type: 'password', name, placeholder, autocomplete, required: 'required', spellcheck: 'false' } });
   const toggle = h('button', {
-    class: 'icon-btn', attrs: { type: 'button', 'aria-label': '显示密码', tabindex: '-1' },
+    class: 'icon-btn', attrs: { type: 'button', 'aria-label': '显示密码' },
     on: { click: () => {
       const show = input.type === 'password';
       input.type = show ? 'text' : 'password';
+      toggle.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
       toggle.replaceChildren(svgIcon(icon(show ? 'eye-off' : 'eye', 17)));
     } },
   }, svgIcon(icon('eye', 17)));
@@ -19,12 +18,12 @@ function passwordInput(name, placeholder, autocomplete) {
   return { input, wrap };
 }
 
-export function renderAuth({ mode = 'login', onSuccess }) {
+export function renderAuth({ mode = 'login', panelTitle: loginTitle, onSuccess }) {
   const isSetup = mode === 'setup';
-  const title = isSetup ? '初始化面板' : '欢迎回来';
-  const sub = isSetup ? '创建第一个管理员账号，开启你的节点控制台' : '登录以管理你的 sing-box 节点';
-  const errBox = h('div', { class: 'auth-error hidden' });
-  const submit = h('button', { class: 'btn btn-primary', attrs: { type: 'submit' }, style: { height: '42px', width: '100%' } }, isSetup ? '创建并进入' : '登 录');
+  const title = isSetup ? '创建管理员账号' : '登录 ' + (loginTitle || 'Orbit Panel');
+  const sub = isSetup ? '设置管理面板的用户名和密码' : '使用管理员账号登录';
+  const errBox = h('div', { class: 'auth-error hidden', role: 'alert' });
+  const submit = h('button', { class: 'btn btn-primary', attrs: { type: 'submit' }, style: { height: '42px', width: '100%' } }, isSetup ? '创建并进入' : '登录');
 
   const username = h('input', { class: 'input', attrs: { name: 'username', placeholder: 'admin', autocomplete: 'username', required: 'required', spellcheck: 'false' } });
   const pw = passwordInput('password', isSetup ? '至少 8 位字符' : '输入密码', isSetup ? 'new-password' : 'current-password');
@@ -50,6 +49,9 @@ export function renderAuth({ mode = 'login', onSuccess }) {
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    if (submit.disabled) return;
+    if (!username.value.trim()) { showError('请输入用户名'); username.focus(); return; }
+    if (!pw.input.value) { showError('请输入密码'); pw.input.focus(); return; }
     errBox.classList.add('hidden');
     submit.disabled = true;
     submit.textContent = isSetup ? '正在初始化…' : '正在登录…';
@@ -79,7 +81,7 @@ export function renderAuth({ mode = 'login', onSuccess }) {
       showError(err.message || '操作失败');
     } finally {
       submit.disabled = false;
-      submit.textContent = isSetup ? '创建并进入' : '登 录';
+      submit.textContent = isSetup ? '创建并进入' : '登录';
     }
   });
 
@@ -89,19 +91,10 @@ export function renderAuth({ mode = 'login', onSuccess }) {
       h('h1', null, title),
       h('p', null, sub),
     ),
-    isSetup ? h('div', { class: 'banner info', style: { marginBottom: '18px' } },
-      svgIcon(icon('shield', 18)),
-      h('div', { class: 'b-body' }, '数据保存在本机 SQLite 中，面板仅监听你配置的地址。'),
-    ) : null,
     form,
-    h('div', { class: 'auth-foot' },
-      `Orbit Panel v${VERSION}`,
-      h('span', { class: 'dot-sep' }, '·'),
-      h('a', { attrs: { href: 'https://github.com/SagerNet/sing-box', target: '_blank', rel: 'noreferrer' } }, 'sing-box'),
-    ),
   );
 
-  const el = h('div', { class: 'auth-wrap' }, h('div', { class: 'auth-glow' }), card);
+  const el = h('div', { class: 'auth-wrap' }, card);
   requestAnimationFrame(() => username.focus());
   return el;
 }

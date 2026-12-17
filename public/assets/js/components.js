@@ -9,6 +9,7 @@ function bindKeys() {
   keyBound = true;
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !layers.length) return;
+    e.preventDefault();
     const top = layers[layers.length - 1];
     if (top && top.close) top.close();
   });
@@ -30,28 +31,19 @@ export function toast(type, message, title = '') {
   const el = h('div', { class: `toast ${typeClass}`, role: 'status' },
     svgIcon(icon(iconName, 18), 'ico'),
     h('div', { class: 'grow' }, title ? h('b', null, title) : null, h('span', null, message)),
-    h('button', { class: 'toast-x', attrs: { type: 'button', 'aria-label': '关闭' } }, '×'),
+    h('button', { class: 'toast-x', attrs: { type: 'button', 'aria-label': '关闭' } }, svgIcon(icon('x', 16))),
   );
   root.appendChild(el);
-  el.style.transition = 'opacity .25s ease, transform .25s ease';
-  const kill = () => {
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(6px)';
-    setTimeout(() => el.remove(), 260);
-  };
+  const kill = () => el.remove();
   el.addEventListener('click', kill);
-  if (type === 'ok' && /已保存|已创建|已更新|已添加|已应用|已重置|已复制/.test(message)) {
-    const pill = document.getElementById('savePill');
-    if (pill) {
-      pill.textContent = message;
-      pill.classList.remove('hidden');
-      clearTimeout(toast._pillTimer);
-      toast._pillTimer = setTimeout(() => pill.classList.add('hidden'), 30000);
-    }
-  }
-  // Keep save confirmations visible long enough to be read; errors stay longer.
-  setTimeout(kill, type === 'err' ? 12000 : type === 'ok' ? 9000 : 8000);
+  setTimeout(kill, type === 'err' ? 10000 : 3500);
   return el;
+}
+
+function syncLayers() {
+  document.getElementById('app').inert = layers.length > 0;
+  const root = document.getElementById('modal-root');
+  for (const el of root.children) el.inert = el !== root.lastElementChild;
 }
 
 function closeButton(onClick) {
@@ -65,7 +57,8 @@ function closeButton(onClick) {
 export function openModal({ title, subtitle = '', body, footer = null, width = '', onClose = null } = {}) {
   const root = document.getElementById('modal-root');
   const backdrop = h('div', { class: 'modal-backdrop' });
-  const modal = h('div', { class: 'modal', style: width ? { width } : undefined });
+  const previous = document.activeElement;
+  const modal = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1', style: width ? { width } : undefined });
   let closed = false;
   const close = () => {
     if (closed) return;
@@ -73,6 +66,8 @@ export function openModal({ title, subtitle = '', body, footer = null, width = '
     backdrop.remove();
     const idx = layers.indexOf(layer);
     if (idx >= 0) layers.splice(idx, 1);
+    syncLayers();
+    if (previous?.isConnected) previous.focus();
     if (typeof onClose === 'function') onClose();
   };
   const head = h('div', { class: 'modal-head' },
@@ -87,9 +82,10 @@ export function openModal({ title, subtitle = '', body, footer = null, width = '
   backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });
   const layer = { close };
   layers.push(layer);
+  syncLayers();
   requestAnimationFrame(() => {
     const focusable = modal.querySelector('input, textarea, select, button.btn-primary');
-    if (focusable) focusable.focus();
+    if (!closed) (focusable || modal).focus();
   });
   return { el: modal, bodyEl: content, close };
 }
@@ -97,7 +93,8 @@ export function openModal({ title, subtitle = '', body, footer = null, width = '
 export function openDrawer({ title, subtitle = '', body, footer = null, width = '', onClose = null } = {}) {
   const root = document.getElementById('modal-root');
   const backdrop = h('div', { class: 'drawer-backdrop' });
-  const drawer = h('div', { class: 'drawer', style: width ? { width } : undefined });
+  const previous = document.activeElement;
+  const drawer = h('div', { class: 'drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1', style: width ? { width } : undefined });
   let closed = false;
   const close = () => {
     if (closed) return;
@@ -105,6 +102,8 @@ export function openDrawer({ title, subtitle = '', body, footer = null, width = 
     backdrop.remove();
     const idx = layers.indexOf(layer);
     if (idx >= 0) layers.splice(idx, 1);
+    syncLayers();
+    if (previous?.isConnected) previous.focus();
     if (typeof onClose === 'function') onClose();
   };
   const head = h('div', { class: 'drawer-head' },
@@ -119,9 +118,10 @@ export function openDrawer({ title, subtitle = '', body, footer = null, width = 
   backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });
   const layer = { close };
   layers.push(layer);
+  syncLayers();
   requestAnimationFrame(() => {
-    const focusable = drawer.querySelector('input, textarea, select');
-    if (focusable) focusable.focus();
+    const focusable = drawer.querySelector('.preset, input:not([type=hidden]), textarea, select');
+    if (!closed) (focusable || drawer).focus({ preventScroll: true });
   });
   return { el: drawer, bodyEl: content, close };
 }

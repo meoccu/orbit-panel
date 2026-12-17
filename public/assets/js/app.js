@@ -12,24 +12,25 @@ import Clients from './views/client-groups.js';
 import Subscriptions from './views/subscriptions.js';
 import Certificates from './views/certificates.js';
 import Logs from './views/logs.js';
-import Settings from './views/settings.js';
+import Settings, { TABS } from './views/settings.js';
 
 const VIEWS = { dashboard: Dashboard, nodes: Nodes, inbounds: Inbounds, clients: Clients, subscriptions: Subscriptions, certificates: Certificates, logs: Logs, settings: Settings };
 const PAGE_META = {
-  dashboard: ['概览', 'OVERVIEW'],
-  nodes: ['节点集群', 'AGENT NODES'],
-  inbounds: ['入站节点', 'INBOUNDS'],
-  clients: ['客户端与订阅', 'CLIENTS & SUBSCRIPTIONS'],
-  subscriptions: ['共享订阅分组', 'SHARED SUBSCRIPTIONS'],
-  certificates: ['证书中心', 'CERTIFICATES'],
-  logs: ['运行日志', 'LOGS'],
-  settings: ['系统设置', 'SETTINGS'],
+  dashboard: '概览',
+  nodes: '节点集群',
+  inbounds: '入站节点',
+  clients: '客户端与订阅',
+  subscriptions: '共享订阅分组',
+  certificates: '证书中心',
+  logs: '运行日志',
+  settings: '系统设置',
 };
 const NAV = [
   { route: 'dashboard', label: '概览', icon: 'dashboard' },
   { route: 'nodes', label: '节点集群', icon: 'nodes', count: 'nodes' },
   { route: 'inbounds', label: '入站节点', icon: 'server', count: 'inbounds' },
   { route: 'clients', label: '客户端与订阅', icon: 'users', count: 'clients' },
+  { route: 'subscriptions', label: '共享订阅', icon: 'layers' },
   { route: 'certificates', label: '证书中心', icon: 'shield-check' },
   { route: 'logs', label: '运行日志', icon: 'terminal' },
   { route: 'settings', label: '系统设置', icon: 'settings' },
@@ -37,10 +38,17 @@ const NAV = [
 
 const state = { mounted: false, current: null, destroy: null, seq: 0, core: null, menuOpen: false };
 
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#101012' : '#f5f5f7';
+}
+
+applyTheme(localStorage.getItem('orbit_theme') === 'dark' ? 'dark' : 'light');
+
 function bootScreen() {
   return h('div', { class: 'boot-screen' },
-    h('div', { class: 'orbit-loader' }, h('span'), h('span'), h('span')),
-    h('p', null, '正在进入轨道…'),
+    h('div', { class: 'orbit-loader' }, h('span')),
+    h('p', null, '正在加载…'),
   );
 }
 
@@ -48,11 +56,18 @@ function mountNode(node) {
   document.getElementById('app').replaceChildren(node);
 }
 
-function showAuth(mode) {
+function showAuth(mode, panelTitle = store.settings?.panel?.title) {
+  state.seq++;
+  state.destroy?.();
+  closeAllLayers();
+  state.menuOpen = false;
+  shellRefs = {};
+  setCsrf(null);
+  setState({ user: null, session: null, settings: null, meta: null, dashboard: null, counts: {} });
   state.mounted = false;
   state.destroy = null;
   document.title = 'Orbit Panel';
-  mountNode(renderAuth({ mode, onSuccess: () => boot() }));
+  mountNode(renderAuth({ mode, panelTitle, onSuccess: () => boot() }));
 }
 
 function navItem(item) {
@@ -71,7 +86,32 @@ let shellRefs = {};
 
 function buildShell() {
   const title = store.settings?.panel?.title || 'Orbit Panel';
-  const nav = h('nav', { class: 'nav' }, ...NAV.map(navItem));
+  const search = h('input', { attrs: { type: 'search', placeholder: '搜索页面和设置', 'aria-label': '搜索页面和设置' } });
+  const nav = h('nav', { class: 'nav', 'aria-label': '主导航' }, ...NAV.map(navItem));
+  const settingsLinks = TABS.map(([key, label]) => navItem({ route: 'settings/' + key, label, icon: 'settings' }));
+  const results = h('div', { class: 'nav-results', hidden: true }, ...settingsLinks);
+  const noMatches = h('p', { class: 'muted small', hidden: true, role: 'status' }, '没有匹配的页面');
+  function filterPages() {
+    const query = search.value.trim().toLowerCase();
+    nav.classList.toggle('filtered', !!query);
+    results.hidden = !query;
+    let matches = 0;
+    for (const el of [...nav.children, ...settingsLinks]) {
+      const label = el.querySelector('.nav-label').textContent;
+      el.hidden = !label.toLowerCase().includes(query) && !el.dataset.route.includes(query);
+      if (!el.hidden) matches++;
+    }
+    noMatches.hidden = matches > 0;
+  }
+  function resetSearch() { search.blur(); search.value = ''; filterPages(); }
+  search.addEventListener('input', filterPages);
+  search.addEventListener('keydown', (event) => {
+    if (event.isComposing) return;
+    if (event.key === 'Enter') (nav.querySelector(':not([hidden]).nav-item') || results.querySelector('.nav-item:not([hidden])'))?.click();
+    if (event.key === 'Escape' && search.value) { event.preventDefault(); resetSearch(); }
+  });
+  nav.addEventListener('click', resetSearch);
+  results.addEventListener('click', resetSearch);
   const corePill = h('div', { class: 'core-pill', attrs: { role: 'button', tabindex: '0', title: '内核状态' } },
     h('span', { class: 'dot', id: 'coreDot' }),
     h('div', { class: 'meta' },
@@ -80,39 +120,35 @@ function buildShell() {
     ),
   );
   corePill.addEventListener('click', () => { location.hash = '#/settings/core'; closeSidebar(); });
-  corePill.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = '#/settings/core'; });
+  corePill.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); corePill.click(); } });
 
   const sidebar = h('aside', { class: 'sidebar', id: 'sidebar' },
     h('div', { class: 'brand' },
       h('img', { class: 'brand-mark', attrs: { src: '/assets/favicon.svg', alt: '' } }),
       h('div', { class: 'grow' },
         h('div', { class: 'brand-name', id: 'brandName' }, title),
-        h('div', { class: 'brand-sub' }, 'CONTROL PLANE'),
       ),
     ),
-    nav,
+    h('label', { class: 'nav-search' }, svgIcon(icon('search', 16)), search),
+    nav, results, noMatches,
     h('div', { class: 'sidebar-foot' },
       corePill,
-      h('div', { class: 'sidebar-version' }, h('span', null, `v${store.meta?.version || '2.0.0'}`), h('span', null, 'Node + SQLite')),
     ),
   );
 
-  const eyebrow = h('div', { class: 'page-eyebrow', id: 'eyebrow' }, 'OVERVIEW');
-  const pageTitle = h('div', { class: 'page-title', id: 'pageTitle' }, '概览');
+  const pageTitle = h('h1', { class: 'page-title', id: 'pageTitle' }, '概览');
   const actions = h('div', { class: 'topbar-actions', id: 'topbarActions' });
-  const savePill = h('span', { class: 'badge ok hidden save-pill', id: 'savePill' });
-  const savedTheme = localStorage.getItem('orbit_theme') || 'dark';
-  document.documentElement.setAttribute('data-theme', savedTheme);
+  const savedTheme = document.documentElement.dataset.theme;
   const themeBtn = h('button', { class: 'icon-btn', attrs: { type: 'button', title: '切换深色/浅色主题', 'aria-label': '切换主题' } }, svgIcon(icon(savedTheme === 'light' ? 'moon' : 'sun', 17)));
   themeBtn.addEventListener('click', () => {
     const cur = document.documentElement.getAttribute('data-theme') || 'dark';
     const next = cur === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
+    applyTheme(next);
     localStorage.setItem('orbit_theme', next);
     themeBtn.replaceChildren(svgIcon(icon(next === 'light' ? 'moon' : 'sun', 17)));
   });
   const menu = h('div', { class: 'menu hidden', id: 'userMenu' });
-  const avatar = h('button', { class: 'avatar', attrs: { type: 'button', 'aria-label': '账户菜单' } }, (store.user?.username || 'A').slice(0, 1).toUpperCase());
+  const avatar = h('button', { class: 'avatar', attrs: { type: 'button', 'aria-label': '账户菜单', 'aria-expanded': 'false' } }, (store.user?.username || 'A').slice(0, 1).toUpperCase());
   avatar.addEventListener('click', (e) => { e.stopPropagation(); toggleUserMenu(); });
   const userMenuWrap = h('div', { class: 'user-menu' }, avatar, menu);
 
@@ -120,27 +156,48 @@ function buildShell() {
   veil.addEventListener('click', closeSidebar);
 
   const topbar = h('header', { class: 'topbar' },
-    h('button', { class: 'icon-btn mobile-menu', attrs: { type: 'button', 'aria-label': '菜单' }, on: { click: toggleSidebar } }, svgIcon(icon('menu', 20))),
-    h('div', { class: 'topbar-left' }, eyebrow, pageTitle),
+    h('button', { class: 'icon-btn mobile-menu', attrs: { type: 'button', 'aria-label': '切换侧栏', 'aria-controls': 'sidebar', title: '切换侧栏' }, on: { click: toggleSidebar } }, svgIcon(icon('sidebar', 20))),
+    h('div', { class: 'topbar-left' }, pageTitle),
     actions,
-    savePill,
     themeBtn,
     userMenuWrap,
   );
+  const dock = h('nav', { class: 'dock', 'aria-label': '快捷导航' },
+    ...NAV.slice(0, 4).map((item, i) => h('button', {
+      dataset: { page: item.route }, on: { click: () => {
+        if (location.hash === '#/' + item.route) window.scrollTo(0, 0);
+        else location.hash = '#/' + item.route;
+      } },
+    }, svgIcon(icon(item.icon, 21)), ['概览', '节点', '入站', '客户端'][i])),
+    h('button', { dataset: { page: 'more' }, 'aria-controls': 'sidebar', on: { click: toggleSidebar } },
+      svgIcon(icon('more', 21)), '更多'),
+  );
   const content = h('main', { class: 'content', id: 'content' });
 
-  shellRefs = { sidebar, content, eyebrow, pageTitle, actions, menu, avatar, veil, coreDot: corePill.querySelector('#coreDot'), coreName: corePill.querySelector('#coreName'), coreVersion: corePill.querySelector('#coreVersion'), coreSub: corePill.querySelector('#coreSub'), brandName: sidebar.querySelector('#brandName') };
-  document.addEventListener('click', () => { if (state.menuOpen) toggleUserMenu(false); });
+  shellRefs = { sidebar, content, pageTitle, actions, menu, avatar, veil, coreDot: corePill.querySelector('#coreDot'), coreName: corePill.querySelector('#coreName'), coreVersion: corePill.querySelector('#coreVersion'), coreSub: corePill.querySelector('#coreSub'), brandName: sidebar.querySelector('#brandName') };
   document.title = `${title} · Orbit Panel`;
-  return h('div', { class: 'shell' }, sidebar, veil, h('div', { class: 'main' }, topbar, content));
+  return h('div', { class: localStorage.getItem('orbit_sidebar') === 'collapsed' ? 'shell collapsed' : 'shell' }, sidebar, veil, h('div', { class: 'main' }, topbar, content), dock);
 }
 
 function toggleSidebar() {
+  if (!matchMedia('(max-width: 980px)').matches) {
+    const collapsed = shellRefs.sidebar.closest('.shell').classList.toggle('collapsed');
+    localStorage.setItem('orbit_sidebar', collapsed ? 'collapsed' : 'expanded');
+    return;
+  }
   const open = !shellRefs.sidebar.classList.contains('open');
   shellRefs.sidebar.classList.toggle('open', open);
   shellRefs.veil.style.display = open ? 'block' : 'none';
+  document.querySelector('.main').inert = open;
+  document.querySelector('.dock').inert = open;
+  if (open) shellRefs.sidebar.querySelector('.nav-item.active')?.focus({ preventScroll: true });
 }
 function closeSidebar() {
+  if (shellRefs.sidebar?.classList.contains('open')) {
+    document.querySelector('.main').inert = false;
+    document.querySelector('.dock').inert = false;
+    document.querySelector('.mobile-menu').focus({ preventScroll: true });
+  }
   shellRefs.sidebar?.classList.remove('open');
   if (shellRefs.veil) shellRefs.veil.style.display = 'none';
 }
@@ -150,6 +207,7 @@ function toggleUserMenu(force) {
   if (!menu) return;
   const open = force === undefined ? menu.classList.contains('hidden') : force;
   menu.classList.toggle('hidden', !open);
+  shellRefs.avatar.setAttribute('aria-expanded', String(open));
   state.menuOpen = open;
   if (open) renderUserMenu();
 }
@@ -172,7 +230,11 @@ function renderUserMenu() {
 }
 
 async function logout() {
-  try { await api('/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
+  toggleUserMenu(false);
+  try { await api('/auth/logout', { method: 'POST' }); } catch (err) {
+    if (state.mounted) toast('err', '退出失败，请重试。' + err.message);
+    return;
+  }
   location.hash = '';
   showAuth('login');
 }
@@ -285,6 +347,7 @@ async function openTotpModal() {
 }
 
 export function setCoreStatus(core) {
+  if (core?.binaryExists === false && core.state === 'stopped') core = { ...core, state: 'missing' };
   state.core = core;
   if (!shellRefs.coreDot) return;
   const dot = shellRefs.coreDot;
@@ -307,18 +370,25 @@ function updateCounts() {
   }
 }
 
-function setPage({ title, eyebrow = '', actions = [] }) {
+function setPage({ title, actions = [] }) {
   if (!shellRefs.pageTitle) return;
   shellRefs.pageTitle.textContent = title;
-  shellRefs.eyebrow.textContent = eyebrow;
   clear(shellRefs.actions);
   for (const action of actions) if (action) shellRefs.actions.appendChild(action);
   document.title = `${title} · ${store.settings?.panel?.title || 'Orbit Panel'}`;
 }
 
 function updateNav(route) {
+  const page = NAV.slice(0, 4).some(item => item.route === route) ? route : 'more';
+  for (const el of document.querySelectorAll('.dock button')) {
+    if (el.dataset.page === page) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  }
   for (const el of document.querySelectorAll('.nav-item')) {
-    el.classList.toggle('active', el.dataset.route === route);
+    const active = el.dataset.route === route;
+    el.classList.toggle('active', active);
+    if (active) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
   }
 }
 
@@ -327,7 +397,7 @@ function errorView(err) {
     h('div', { class: 'stack' },
       h('div', { class: 'row', style: { color: 'var(--rose)' } }, svgIcon(icon('alert-triangle', 20)), h('b', null, '页面加载失败')),
       h('p', { class: 'muted' }, err?.message || '未知错误'),
-      h('button', { class: 'btn btn-sm', attrs: { type: 'button' }, on: { click: () => renderRoute(true) } }, svgIcon(icon('refresh', 14)), '重试'),
+      h('button', { class: 'btn btn-sm', attrs: { type: 'button' }, on: { click: () => state.mounted ? renderRoute(true) : boot() } }, svgIcon(icon('refresh', 14)), '重试'),
     ),
   );
 }
@@ -335,7 +405,7 @@ function errorView(err) {
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');
   const [name, ...rest] = raw.split('/');
-  return { name: VIEWS[name] ? name : 'dashboard', sub: rest[0] || '' };
+  return { name: Object.hasOwn(VIEWS, name) ? name : 'dashboard', sub: rest[0] || '' };
 }
 
 async function renderRoute(force = false) {
@@ -344,21 +414,27 @@ async function renderRoute(force = false) {
   const { name, sub } = parseHash();
   const seq = ++state.seq;
   const meta = PAGE_META[name] || PAGE_META.dashboard;
-  setPage({ title: meta[0], eyebrow: meta[1] });
+  setPage({ title: meta });
   updateNav(name);
+  if (state.current !== name) window.scrollTo(0, 0);
   state.current = name;
   if (state.destroy) { try { state.destroy(); } catch { /* ignore */ } state.destroy = null; }
   const content = shellRefs.content;
   clear(content);
-  content.appendChild(h('div', { class: 'boot-screen', style: { minHeight: '40vh' } }, h('div', { class: 'orbit-loader' }, h('span'), h('span'), h('span'))));
+  content.appendChild(h('div', { class: 'boot-screen', style: { minHeight: '40vh' } }, h('div', { class: 'orbit-loader' }, h('span'))));
   try {
     const view = VIEWS[name];
-    const result = await view.render(ctx, { sub });
-    if (seq !== state.seq) return;
+    // A slow response from the previous route must not replace the active toolbar.
+    const scoped = Object.create(ctx);
+    for (const key of ['setPage', 'setCoreStatus', 'refreshCounts']) {
+      scoped[key] = (...args) => { if (seq === state.seq) ctx[key](...args); };
+    }
+    const result = await view.render(scoped, { sub });
+    if (seq !== state.seq) { result?.destroy?.(); return; }
     clear(content);
     if (result && result.el instanceof Node) content.appendChild(result.el);
     else if (result instanceof Node) content.appendChild(result);
-    if (result && typeof result.destroy === 'function') state.destroy = result.destroy;
+    if (result?.activate) result.activate();
     if (result?.destroy) {
       const cleanup = result.destroy;
       state.destroy = () => { try { cleanup(); } catch { /* ignore */ } };
@@ -406,7 +482,7 @@ async function boot() {
     return;
   }
   if (session.setupRequired) { showAuth('setup'); return; }
-  if (!session.authenticated) { showAuth('login'); return; }
+  if (!session.authenticated) { showAuth('login', session.panel?.title); return; }
   setCsrf(session.csrf);
   setState({ session, user: session.admin });
   try {
@@ -423,12 +499,20 @@ async function boot() {
   updateCounts();
   window.removeEventListener('hashchange', onHash);
   window.addEventListener('hashchange', onHash);
-  document.addEventListener('click', (e) => {
-    if (state.menuOpen && !e.target.closest('.user-menu')) toggleUserMenu(false);
-  });
+
   await renderRoute();
   refreshCore();
 }
+
+document.addEventListener('click', (event) => {
+  if (state.menuOpen && !event.target.closest('.user-menu')) toggleUserMenu(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || event.defaultPrevented) return;
+  if (state.menuOpen) { toggleUserMenu(false); shellRefs.avatar.focus(); }
+  closeSidebar();
+});
+matchMedia('(max-width: 980px)').addEventListener('change', closeSidebar);
 
 function onHash() { renderRoute(); }
 
